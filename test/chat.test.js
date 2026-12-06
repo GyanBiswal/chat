@@ -401,6 +401,14 @@ describe('service binding to inference', () => {
     expect(r).toMatchObject({ ok: false, fleet: { status: 200, ok: true }, inference: { status: 401, ok: false } });
     expect(Number.isNaN(Date.parse(r.checkedAt))).toBe(false);
   });
+  test('/health probes only addresses that need no key (#633)', async () => {
+    resetHealthCache();
+    const seen = [];
+    const up = async (u) => (seen.push(u), new Response('{}', { status: 200 }));
+    const res = await handle(new Request(`${ORIGIN}/health`), env({ INFERENCE: { fetch: up } }), { fetchImpl: up });
+    expect(res.status).toBe(200);
+    expect(seen).toContain('https://inf.test/health');
+  });
   test('/health answers 503 when fleet cannot be reached (#356)', async () => {
     resetHealthCache();
     const e = env({ INFERENCE: { fetch: async () => new Response('{}', { status: 401 }) } });

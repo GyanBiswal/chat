@@ -527,8 +527,9 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const fleet = (env.FLEET_URL || 'https://fleet.flisk.si').replace(/\/$/, '');
     const inference = new URL(env.INFERENCE_URL || 'https://inference.flisk.si/v1/chat/completions').origin;
     // Both probes run at once (#165). Both must return 2xx to be considered healthy,
-    // and then the endpoint answers 503 so an uptime monitor alerts (#356).
-    const [f, i] = await Promise.all([probe(`${fleet}/v1/prices`), probe(`${inference}/v1/models`, env.INFERENCE ? (u, init) => env.INFERENCE.fetch(u, init) : fetchImpl)]);
+    // and then the endpoint answers 503 so an uptime monitor alerts (#356). The probes send no key, so each uses a public
+    // address: inference's /v1/models always answers 401 without one (#633).
+    const [f, i] = await Promise.all([probe(`${fleet}/v1/prices`), probe(`${inference}/health`, env.INFERENCE ? (u, init) => env.INFERENCE.fetch(u, init) : fetchImpl)]);
     const ok = f.ok && i.ok;
     const code = ok ? 200 : 503;
     const body = { ok, fleet: f, inference: i, checkedAt: new Date(now).toISOString() };
